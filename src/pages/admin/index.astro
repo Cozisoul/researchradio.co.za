@@ -1,0 +1,298 @@
+---
+/**
+ * Admin Dashboard — Article Management
+ * ═══════════════════════════════════════════════════
+ * Lists all journal entries with quick actions.
+ */
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getCollection } from 'astro:content';
+
+// Fetch all journal entries, sorted by date (newest first)
+const allEntries = await getCollection('journal');
+const sortedEntries = allEntries.sort((a, b) => 
+  new Date(b.data.date).getTime() - new Date(a.data.date).getTime()
+);
+
+// Get next article number for new articles
+const nextNumber = String(allEntries.length + 1).padStart(3, '0');
+---
+
+<AdminLayout title="Dashboard">
+  
+  <div class="dashboard">
+    <!-- Stats Bar -->
+    <div class="stats-bar">
+      <div class="stat">
+        <span class="stat__value">{allEntries.length}</span>
+        <span class="stat__label">Total Articles</span>
+      </div>
+      <div class="stat">
+        <span class="stat__value">{allEntries.filter(e => e.data.draft).length}</span>
+        <span class="stat__label">Drafts</span>
+      </div>
+      <div class="stat">
+        <span class="stat__value">{allEntries.filter(e => !e.data.draft).length}</span>
+        <span class="stat__label">Published</span>
+      </div>
+      <div class="stat stat--accent">
+        <span class="stat__value">{nextNumber}</span>
+        <span class="stat__label">Next ID</span>
+      </div>
+    </div>
+
+    <!-- Article Table -->
+    <div class="table-container">
+      <div class="table-header">
+        <div class="col-id">ID</div>
+        <div class="col-title">TITLE</div>
+        <div class="col-type">TYPE</div>
+        <div class="col-status">STATUS</div>
+        <div class="col-date">DATE</div>
+        <div class="col-actions">ACTIONS</div>
+      </div>
+
+      {sortedEntries.map((entry, index) => {
+        const id = entry.slug.split('-')[0];
+        const isDraft = entry.data.draft;
+        
+        return (
+          <div class:list={["table-row", { "table-row--draft": isDraft }]}>
+            <div class="col-id">{id}</div>
+            <div class="col-title">
+              <a href={`/journal/${entry.slug}`} target="_blank">{entry.data.title}</a>
+            </div>
+            <div class="col-type">[{entry.data.type}]</div>
+            <div class:list={["col-status", { "status--draft": isDraft, "status--live": !isDraft }]}>
+              {isDraft ? 'DRAFT' : 'LIVE'}
+            </div>
+            <div class="col-date">{entry.data.date.toISOString().split('T')[0]}</div>
+            <div class="col-actions">
+              <a href={`/journal/${entry.slug}`} class="action-btn" title="View">👁</a>
+            </div>
+          </div>
+        );
+      })}
+
+      {sortedEntries.length === 0 && (
+        <div class="empty-state">
+          <p>No articles yet. <a href="/admin/new">Create your first one →</a></p>
+        </div>
+      )}
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions">
+      <a href="/admin/new" class="btn btn--primary">+ Create New Article</a>
+    </div>
+  </div>
+
+</AdminLayout>
+
+<style>
+  .dashboard {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  /* Stats Bar */
+  .stats-bar {
+    display: flex;
+    gap: var(--space-4);
+    margin-bottom: var(--space-8);
+    flex-wrap: wrap;
+  }
+
+  .stat {
+    flex: 1;
+    min-width: 120px;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-elevated);
+  }
+
+  .stat--accent {
+    border-color: var(--color-accent);
+  }
+
+  .stat__value {
+    display: block;
+    font-size: var(--text-2xl);
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+    margin-bottom: var(--space-1);
+  }
+
+  .stat--accent .stat__value {
+    color: var(--color-accent);
+  }
+
+  .stat__label {
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  /* Table */
+  .table-container {
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-elevated);
+    margin-bottom: var(--space-6);
+  }
+
+  .table-header {
+    display: grid;
+    grid-template-columns: 60px 1fr 100px 80px 110px 80px;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-bg-surface);
+    border-bottom: 1px solid var(--color-border);
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .table-row {
+    display: grid;
+    grid-template-columns: 60px 1fr 100px 80px 110px 80px;
+    gap: var(--space-4);
+    padding: var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+    transition: background var(--transition-fast);
+  }
+
+  .table-row:last-child {
+    border-bottom: none;
+  }
+
+  .table-row:hover {
+    background: var(--color-bg-surface);
+  }
+
+  .table-row--draft {
+    opacity: 0.7;
+  }
+
+  .col-id {
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .col-title a {
+    color: var(--color-text);
+    transition: color var(--transition-fast);
+  }
+
+  .col-title a:hover {
+    color: var(--color-accent);
+  }
+
+  .col-type {
+    font-size: var(--text-xs);
+    color: var(--color-accent);
+  }
+
+  .col-status {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .status--draft {
+    color: var(--color-warn);
+  }
+
+  .status--live {
+    color: var(--color-live);
+  }
+
+  .col-date {
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .col-actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .action-btn {
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-sm);
+    background: transparent;
+    border: 1px solid var(--color-border);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    text-decoration: none;
+  }
+
+  .action-btn:hover {
+    border-color: var(--color-accent);
+    background: var(--color-accent-dim);
+  }
+
+  .empty-state {
+    padding: var(--space-12) var(--space-4);
+    text-align: center;
+    color: var(--color-text-muted);
+  }
+
+  .empty-state a {
+    color: var(--color-accent);
+  }
+
+  /* Quick Actions */
+  .quick-actions {
+    display: flex;
+    gap: var(--space-3);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-6);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    text-decoration: none;
+  }
+
+  .btn:hover {
+    border-color: var(--color-text);
+    background: var(--color-bg-surface);
+  }
+
+  .btn--primary {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .btn--primary:hover {
+    background: var(--color-accent);
+    color: var(--color-bg);
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .table-header,
+    .table-row {
+      grid-template-columns: 50px 1fr 70px;
+    }
+
+    .col-status,
+    .col-date,
+    .col-actions {
+      display: none;
+    }
+  }
+</style>

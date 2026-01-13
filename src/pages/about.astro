@@ -1,0 +1,122 @@
+---
+/**
+ * about.astro — About Page
+ * ═══════════════════════════════════════════════════
+ * Updated to match 4.0 Manifest: Split Grid Layout
+ * Left: Office Philosophy
+ * Right: Credits / Tech Stack
+ */
+import MainLayout from '../layouts/MainLayout.astro';
+---
+
+<MainLayout title="About">
+  <div class="split-grid">
+    
+    <!-- LEFT: THE OFFICE (Philosophy) -->
+    <section class="pane border-r">
+      <header class="pane__header border-b">
+        <span class="machine-type">01. THE OFFICE</span>
+      </header>
+      <div class="pane__content">
+        <h1 class="headline">Systematic Creativity.</h1>
+        <p>
+          Research Radio is a digital archive and transmitter. 
+          A space for essays, audio transmissions, and build logs 
+          documenting the practice of systematic design.
+        </p>
+        <p>
+          <strong>Thapelo Masebe</strong> — Designer, developer, researcher. 
+          Based in Johannesburg. Operating at the intersection of 
+          technology, design, and audio synthesis.
+        </p>
+      </div>
+    </section>
+
+    <!-- RIGHT: THE STACK (Credits) -->
+    <section class="pane">
+      <header class="pane__header border-b">
+        <span class="machine-type">02. THE STACK</span>
+      </header>
+      <div class="pane__content">
+        <ul class="stack-list">
+          <li class="stack-item border-b">
+            <span>Framework</span>
+            <span class="machine-type">Astro 5.0</span>
+          </li>
+          <li class="stack-item border-b">
+            <span>State</span>
+            <span class="machine-type">Nano Stores</span>
+          </li>
+          <li class="stack-item border-b">
+            <span>Audio</span>
+            <span class="machine-type">Web Audio API</span>
+          </li>
+          <li class="stack-item border-b">
+            <span>Visuals</span>
+            <span class="machine-type">p5.js</span>
+          </li>
+          <li class="stack-item border-b">
+            <span>Typography</span>
+            <span class="machine-type">Inter / JetBrains Mono</span>
+          </li>
+        </ul>
+
+        <div class="contact-block">
+          <p class="machine-type">STATUS: ONLINE / TRANSMITTING</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</MainLayout>
+
+<style>
+  .split-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 100%;
+  }
+
+  .pane__header {
+    padding: var(--space-4);
+    background: var(--color-bg);
+  }
+
+  .pane__content {
+    padding: var(--space-6);
+  }
+
+  .headline {
+    font-size: 2rem;
+    line-height: 1.1;
+    margin-bottom: var(--space-4);
+    font-weight: 400;
+  }
+
+  p {
+    margin-bottom: var(--space-4);
+    color: var(--color-text-muted);
+    line-height: 1.5;
+  }
+  
+  strong { color: var(--color-text); }
+
+  .stack-list {
+    list-style: none;
+    padding: 0;
+  }
+
+  .stack-item {
+    display: flex;
+    justify-content: space-between;
+    padding: var(--space-3) 0;
+    font-size: var(--text-sm);
+  }
+  
+  .contact-block {
+    margin-top: var(--space-8);
+    padding-top: var(--space-4);
+    border-top: 1px dashed var(--color-border);
+    color: var(--color-live);
+  }
+</style>

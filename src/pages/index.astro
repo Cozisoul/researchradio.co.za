@@ -1,16 +1,111 @@
 ---
+// src/pages/index.astro
+import MainLayout from '../layouts/MainLayout.astro';
+import { getCollection } from 'astro:content';
+import CursorPreview from '../components/CursorPreview.astro';
 
+// 1. Fetch data from the "journal" folder
+const allEntries = await getCollection('journal', ({ data }) => {
+  return data.draft !== true; // Filter out drafts
+});
+
+// 2. Sort by Date (Newest items at the top)
+const sortedEntries = allEntries.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<MainLayout title="Index">
+  
+  <header class="feed-header">
+    <h1 class="headline">
+      Research Radio is a digital laboratory for <span class="highlight">systematic-poetic</span> inquiry.
+    </h1>
+  </header>
+
+  <section class="index-list">
+    <!-- THE HEADER ROW -->
+    <div class="list-header border-b machine-type">
+      <span>ID</span>
+      <span>Date</span>
+      <span>Title</span>
+      <span>Type</span>
+    </div>
+
+    {sortedEntries.map((entry, index) => (
+      <a href={`/journal/${entry.slug}`} 
+         class="list-row border-b"
+         data-image={entry.data.image}>
+        
+        <!-- AUTO-CALCULATED ID: Keeps 001 assigned to the first post -->
+        <span class="col-id machine-type">
+          {String(sortedEntries.length - index).padStart(3, '0')}
+        </span>
+        
+        <!-- SYSTEMATIC DATE FORMAT: YYYY.MM.DD -->
+        <span class="col-date machine-type">
+          {entry.data.date.toISOString().split('T')[0].replace(/-/g, '.')}
+        </span>
+        
+        <span class="col-title">{entry.data.title}</span>
+        
+        <span class="col-type machine-type">[{entry.data.type}]</span>
+      </a>
+    ))}
+
+    <!-- EMPTY STATE (If no files exist yet) -->
+    {sortedEntries.length === 0 && (
+      <div class="list-row border-b" style="opacity: 0.5;">
+        <span>000</span>
+        <span>----.--.--</span>
+        <span>System Offline / No Data</span>
+        <span>[NULL]</span>
+      </div>
+    )}
+
+  </section>
+
+  <CursorPreview />
+</MainLayout>
+
+<style>
+  /* --- LAYOUT STYLES --- */
+  .feed-header { margin-bottom: 6rem; }
+  .headline {
+    font-size: 3rem;
+    font-weight: 400;
+    line-height: 1.1;
+    max-width: 800px;
+  }
+  .highlight { color: var(--color-accent); font-style: italic; }
+
+  /* --- LIST GRID --- */
+  .index-list { display: flex; flex-direction: column; }
+
+  .list-header, .list-row {
+    display: grid;
+    grid-template-columns: 0.5fr 1fr 3fr 0.5fr; /* THE COLUMNS */
+    padding: 1.5rem 0;
+    align-items: baseline;
+    text-decoration: none; /* Removes underline from links */
+    color: inherit;
+  }
+  
+  /* Mobile Responsive */
+  @media (max-width: 768px) {
+    .list-header, .list-row {
+      grid-template-columns: 0.5fr 3fr 0.5fr;
+      font-size: var(--text-xs);
+    }
+    .col-date { display: none; }
+    .list-header span:nth-child(2) { display: none; }
+  }
+
+  .list-header { color: #888; padding-bottom: 0.5rem; }
+  .border-b { border-bottom: 1px solid var(--color-border); }
+
+  /* HOVER EFFECT (Samuel Ross Style) */
+  .list-row { transition: color 0.2s; }
+  .list-row:hover { color: var(--color-accent); }
+
+  .col-title { font-size: 1.5rem; }
+  .machine-type { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.05em; }
+</style>

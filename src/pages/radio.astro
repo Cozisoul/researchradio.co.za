@@ -1,0 +1,140 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+---
+
+<MainLayout title="Transmutation">
+  
+  <div class="transmutation-console">
+    
+    <!-- 1. THE FREQUENCY DISPLAY -->
+    <div class="frequency-display border-b">
+      <h1 class="glitch-text">NO_SIGNAL</h1>
+      <span class="hz-counter machine-type">00.00 Hz</span>
+    </div>
+
+    <!-- 2. THE CHANNEL SELECTOR (Your "Playlists") -->
+    <div class="channel-grid">
+      
+      <!-- CHANNEL A: FIELD RECORDINGS -->
+      <button class="channel-btn border-r border-b" data-url="/audio/seshego_ambience.mp3" data-title="Seshego_AM_01">
+        <span class="ch-label machine-type">CH_A [FIELD]</span>
+        <span class="ch-status">●</span>
+      </button>
+
+      <!-- CHANNEL B: GENERATIVE -->
+      <button class="channel-btn border-r border-b" data-url="/audio/generative_stream.mp3" data-title="Algorithmic_Drift">
+        <span class="ch-label machine-type">CH_B [ALGO]</span>
+        <span class="ch-status">○</span>
+      </button>
+
+      <!-- CHANNEL C: ARCHIVE -->
+      <button class="channel-btn border-b" data-url="/audio/lecture_04.mp3" data-title="Biko_Archive_Tape">
+        <span class="ch-label machine-type">CH_C [VOICE]</span>
+        <span class="ch-status">○</span>
+      </button>
+
+    </div>
+
+    <!-- 3. THE VISUALIZER (Large) -->
+    <div class="main-visualizer">
+        <div class="visualizer-content machine-type">
+            [AWAITING_VISUAL_INPUT]
+        </div>
+    </div>
+
+  </div>
+
+</MainLayout>
+
+<script>
+  import { currentTrack, togglePlay, isPlaying } from '../stores/playerStore';
+
+  // Wire up the buttons
+  const buttons = document.querySelectorAll('.channel-btn');
+  const display = document.querySelector('.glitch-text');
+
+  buttons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const url = btn.getAttribute('data-url');
+      const title = btn.getAttribute('data-title');
+      
+      // Update the Global Store (This triggers the audio player)
+      if (url && title) {
+          currentTrack.set({ title, artist: "TMM_TRANSMISSION", url });
+          
+          // If not playing, start playing
+          if (!isPlaying.get()) togglePlay();
+    
+          // Update Local UI
+          if(display) display.textContent = title;
+      }
+    });
+  });
+</script>
+
+<style>
+  .transmutation-console {
+    height: calc(100vh - var(--space-8)*2); /* Full height minus padding */
+    display: grid;
+    grid-template-rows: 200px auto 1fr; /* Display, Controls, Visuals */
+    border: 1px solid var(--color-border);
+  }
+
+  .frequency-display {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: #000; /* High Contrast */
+    color: #FFF;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .glitch-text {
+    font-family: var(--font-machine);
+    font-size: 4rem;
+    letter-spacing: -2px;
+    text-align: center;
+  }
+
+  .channel-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .channel-btn {
+    background: transparent;
+    border: none;
+    height: 150px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 1rem;
+    transition: background 0.2s;
+    color: var(--color-text-muted);
+    border-right: 1px solid var(--color-border);
+  }
+  
+  .channel-btn:last-child {
+      border-right: none;
+  }
+
+  .channel-btn:hover {
+    background: var(--color-signal);
+    color: white;
+  }
+  
+  .main-visualizer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--color-bg-elevated);
+  }
+  
+  .visualizer-content {
+      color: var(--color-text-dim);
+      animation: pulse 4s infinite;
+  }
+</style>

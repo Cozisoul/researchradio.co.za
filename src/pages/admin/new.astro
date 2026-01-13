@@ -1,0 +1,565 @@
+---
+/**
+ * Article Editor — New Article Creation
+ * ═══════════════════════════════════════════════════
+ * Rich editor with live markdown preview and file export.
+ */
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getCollection } from 'astro:content';
+
+// Get next article number
+const allEntries = await getCollection('journal');
+const nextNumber = String(allEntries.length + 1).padStart(3, '0');
+const today = new Date().toISOString().split('T')[0];
+---
+
+<AdminLayout title="New Article">
+  
+  <div class="editor-container">
+    
+    <!-- Editor Panel -->
+    <div class="editor-panel">
+      <div class="panel-header">
+        <span class="panel-title">EDITOR</span>
+        <span class="panel-subtitle">Article #{nextNumber}</span>
+      </div>
+      
+      <form id="article-form" class="editor-form">
+        <!-- Frontmatter Fields -->
+        <div class="field-grid">
+          <div class="field">
+            <label for="title" class="field-label">Title *</label>
+            <input type="text" id="title" name="title" required 
+                   placeholder="The Architecture of Attention" 
+                   class="field-input" />
+          </div>
+          
+          <div class="field">
+            <label for="type" class="field-label">Type *</label>
+            <select id="type" name="type" required class="field-select">
+              <option value="ESSAY">ESSAY</option>
+              <option value="LOG">LOG</option>
+              <option value="AUDIO">AUDIO</option>
+              <option value="CODE">CODE</option>
+              <option value="VISUAL">VISUAL</option>
+            </select>
+          </div>
+          
+          <div class="field">
+            <label for="date" class="field-label">Date *</label>
+            <input type="date" id="date" name="date" required 
+                   value={today} class="field-input" />
+          </div>
+          
+          <div class="field">
+            <label for="draft" class="field-label">Status</label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="draft" name="draft" />
+              <span>Draft (won't appear on site)</span>
+            </label>
+          </div>
+          
+          <div class="field">
+            <label for="image" class="field-label">Cover Image</label>
+            <input type="text" id="image" name="image" 
+                   placeholder="/images/article-cover.png" 
+                   class="field-input" />
+          </div>
+          
+          <div class="field">
+            <label for="tags" class="field-label">Tags</label>
+            <input type="text" id="tags" name="tags" 
+                   placeholder="systems, creativity, methodology" 
+                   class="field-input" />
+          </div>
+        </div>
+        
+        <!-- Content Editor -->
+        <div class="content-field">
+          <label for="content" class="field-label">Content (Markdown)</label>
+          <textarea id="content" name="content" 
+                    placeholder="Write your article here using Markdown...
+
+## Section Heading
+
+Your paragraph text goes here. You can use **bold** and *italic* formatting.
+
+> Blockquotes look like this
+
+- Bullet points
+- Work like this" 
+                    class="content-textarea"></textarea>
+        </div>
+        
+        <!-- Actions -->
+        <div class="form-actions">
+          <button type="button" id="preview-btn" class="btn btn--secondary">
+            Preview
+          </button>
+          <button type="button" id="download-btn" class="btn btn--primary">
+            ↓ Download Markdown
+          </button>
+        </div>
+      </form>
+    </div>
+    
+    <!-- Preview Panel -->
+    <div class="preview-panel">
+      <div class="panel-header">
+        <span class="panel-title">PREVIEW</span>
+        <span class="panel-subtitle" id="preview-filename">---</span>
+      </div>
+      
+      <div class="preview-content">
+        <!-- Frontmatter Preview -->
+        <div class="frontmatter-preview" id="frontmatter-preview">
+          <pre>---
+title: "..."
+type: "ESSAY"
+date: {today}
+draft: false
+---</pre>
+        </div>
+        
+        <!-- Content Preview -->
+        <div class="markdown-preview" id="markdown-preview">
+          <p class="preview-placeholder">Your rendered article will appear here...</p>
+        </div>
+      </div>
+    </div>
+    
+  </div>
+
+</AdminLayout>
+
+<script>
+  // DOM Elements
+  const form = document.getElementById('article-form') as HTMLFormElement;
+  const titleInput = document.getElementById('title') as HTMLInputElement;
+  const typeSelect = document.getElementById('type') as HTMLSelectElement;
+  const dateInput = document.getElementById('date') as HTMLInputElement;
+  const draftCheckbox = document.getElementById('draft') as HTMLInputElement;
+  const imageInput = document.getElementById('image') as HTMLInputElement;
+  const tagsInput = document.getElementById('tags') as HTMLInputElement;
+  const contentTextarea = document.getElementById('content') as HTMLTextAreaElement;
+  
+  const frontmatterPreview = document.getElementById('frontmatter-preview') as HTMLElement;
+  const markdownPreview = document.getElementById('markdown-preview') as HTMLElement;
+  const filenamePreview = document.getElementById('preview-filename') as HTMLElement;
+  const downloadBtn = document.getElementById('download-btn') as HTMLButtonElement;
+  const previewBtn = document.getElementById('preview-btn') as HTMLButtonElement;
+  
+  // Helper: Convert title to slug
+  function slugify(text: string): string {
+    return text
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/--+/g, '-')
+      .trim();
+  }
+  
+  // Helper: Simple markdown to HTML (basic implementation)
+  function parseMarkdown(markdown: string): string {
+    if (!markdown.trim()) return '<p class="preview-placeholder">Your rendered article will appear here...</p>';
+    
+    let html = markdown
+      // Escape HTML
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      // Headers
+      .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+      .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+      .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+      // Bold and Italic
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      // Blockquotes
+      .replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>')
+      // Lists
+      .replace(/^- (.+)$/gm, '<li>$1</li>')
+      // Paragraphs (simple approach)
+      .split('\n\n')
+      .map(block => {
+        if (block.startsWith('<h') || block.startsWith('<blockquote') || block.startsWith('<li')) {
+          return block;
+        }
+        return `<p>${block}</p>`;
+      })
+      .join('\n');
+    
+    // Wrap consecutive <li> in <ul>
+    html = html.replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>');
+    
+    return html;
+  }
+  
+  // Update preview
+  function updatePreview() {
+    const title = titleInput.value || '...';
+    const type = typeSelect.value;
+    const date = dateInput.value;
+    const draft = draftCheckbox.checked;
+    const image = imageInput.value;
+    const tags = tagsInput.value
+      .split(',')
+      .map(t => t.trim())
+      .filter(t => t);
+    
+    const slug = slugify(title);
+    
+    // Update filename
+    const articleNumber = document.querySelector('.panel-subtitle')?.textContent?.replace('Article #', '') || '001';
+    filenamePreview.textContent = title !== '...' ? `${articleNumber}-${slug}.md` : '---';
+    
+    // Build frontmatter
+    let frontmatter = `---\ntitle: "${title}"\ntype: "${type}"\ndate: ${date}\ndraft: ${draft}`;
+    if (image) frontmatter += `\nimage: "${image}"`;
+    if (tags.length) frontmatter += `\ntags: [${tags.map(t => `"${t}"`).join(', ')}]`;
+    frontmatter += '\n---';
+    
+    frontmatterPreview.innerHTML = `<pre>${frontmatter}</pre>`;
+    
+    // Update content preview
+    markdownPreview.innerHTML = parseMarkdown(contentTextarea.value);
+  }
+  
+  // Generate full markdown file content
+  function generateMarkdown(): string {
+    const title = titleInput.value;
+    const type = typeSelect.value;
+    const date = dateInput.value;
+    const draft = draftCheckbox.checked;
+    const image = imageInput.value;
+    const tags = tagsInput.value
+      .split(',')
+      .map(t => t.trim())
+      .filter(t => t);
+    const content = contentTextarea.value;
+    
+    let markdown = `---\ntitle: "${title}"\ntype: "${type}"\ndate: ${date}\ndraft: ${draft}`;
+    if (image) markdown += `\nimage: "${image}"`;
+    if (tags.length) markdown += `\ntags: [${tags.map(t => `"${t}"`).join(', ')}]`;
+    markdown += '\n---\n\n';
+    markdown += content;
+    
+    return markdown;
+  }
+  
+  // Download file
+  function downloadMarkdown() {
+    if (!titleInput.value) {
+      alert('Please enter a title first.');
+      return;
+    }
+    
+    const slug = slugify(titleInput.value);
+    const articleNumber = document.querySelector('.panel-subtitle')?.textContent?.replace('Article #', '') || '001';
+    const filename = `${articleNumber}-${slug}.md`;
+    
+    const content = generateMarkdown();
+    const blob = new Blob([content], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    
+    URL.revokeObjectURL(url);
+  }
+  
+  // Event Listeners
+  titleInput.addEventListener('input', updatePreview);
+  typeSelect.addEventListener('change', updatePreview);
+  dateInput.addEventListener('change', updatePreview);
+  draftCheckbox.addEventListener('change', updatePreview);
+  imageInput.addEventListener('input', updatePreview);
+  tagsInput.addEventListener('input', updatePreview);
+  contentTextarea.addEventListener('input', updatePreview);
+  
+  previewBtn.addEventListener('click', updatePreview);
+  downloadBtn.addEventListener('click', downloadMarkdown);
+  
+  // Initial preview
+  updatePreview();
+</script>
+
+<style>
+  .editor-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4);
+    height: calc(100vh - 100px);
+    max-height: 900px;
+  }
+
+  /* Panels */
+  .editor-panel,
+  .preview-panel {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-elevated);
+    overflow: hidden;
+  }
+
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-bg-surface);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .panel-title {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--color-accent);
+  }
+
+  .panel-subtitle {
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Editor Form */
+  .editor-form {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-4);
+    overflow-y: auto;
+  }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .field-label {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--color-text-muted);
+  }
+
+  .field-input,
+  .field-select {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    padding: var(--space-3);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    transition: border-color var(--transition-fast);
+  }
+
+  .field-input:focus,
+  .field-select:focus,
+  .content-textarea:focus {
+    outline: none;
+    border-color: var(--color-accent);
+  }
+
+  .field-input::placeholder {
+    color: var(--color-text-dim);
+  }
+
+  .checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    cursor: pointer;
+  }
+
+  .checkbox-label input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--color-accent);
+  }
+
+  /* Content Textarea */
+  .content-field {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 200px;
+  }
+
+  .content-textarea {
+    flex: 1;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    padding: var(--space-4);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    resize: none;
+  }
+
+  .content-textarea::placeholder {
+    color: var(--color-text-dim);
+  }
+
+  /* Form Actions */
+  .form-actions {
+    display: flex;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-6);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+  }
+
+  .btn:hover {
+    border-color: var(--color-text);
+    background: var(--color-bg-surface);
+  }
+
+  .btn--primary {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .btn--primary:hover {
+    background: var(--color-accent);
+    color: var(--color-bg);
+  }
+
+  .btn--secondary {
+    color: var(--color-text-muted);
+  }
+
+  /* Preview Panel */
+  .preview-content {
+    flex: 1;
+    padding: var(--space-4);
+    overflow-y: auto;
+  }
+
+  .frontmatter-preview {
+    padding: var(--space-4);
+    background: var(--color-bg);
+    border: 1px dashed var(--color-border);
+    margin-bottom: var(--space-4);
+  }
+
+  .frontmatter-preview pre {
+    font-size: var(--text-xs);
+    color: var(--color-text-dim);
+    white-space: pre-wrap;
+    margin: 0;
+  }
+
+  .markdown-preview {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.7;
+    color: var(--color-text);
+  }
+
+  .preview-placeholder {
+    color: var(--color-text-dim);
+    font-style: italic;
+  }
+
+  /* Markdown Preview Styles */
+  .markdown-preview :global(h1) {
+    font-size: var(--text-2xl);
+    margin-bottom: var(--space-4);
+    font-family: var(--font-mono);
+  }
+
+  .markdown-preview :global(h2) {
+    font-size: var(--text-lg);
+    margin: var(--space-6) 0 var(--space-3);
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: var(--space-2);
+  }
+
+  .markdown-preview :global(h3) {
+    font-size: var(--text-base);
+    margin: var(--space-4) 0 var(--space-2);
+    font-family: var(--font-mono);
+  }
+
+  .markdown-preview :global(p) {
+    margin-bottom: var(--space-4);
+  }
+
+  .markdown-preview :global(blockquote) {
+    border-left: 2px solid var(--color-accent);
+    padding-left: var(--space-4);
+    margin: var(--space-4) 0;
+    color: var(--color-text-muted);
+    font-style: italic;
+  }
+
+  .markdown-preview :global(ul) {
+    margin: var(--space-4) 0;
+    padding-left: var(--space-6);
+  }
+
+  .markdown-preview :global(li) {
+    margin-bottom: var(--space-2);
+  }
+
+  .markdown-preview :global(strong) {
+    font-weight: 600;
+  }
+
+  .markdown-preview :global(em) {
+    font-style: italic;
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .editor-container {
+      grid-template-columns: 1fr;
+      height: auto;
+      max-height: none;
+    }
+
+    .editor-panel,
+    .preview-panel {
+      min-height: 500px;
+    }
+
+    .field-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

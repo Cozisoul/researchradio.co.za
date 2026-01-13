@@ -1,0 +1,68 @@
+---
+// src/components/CursorPreview.astro
+---
+<div id="cursor-preview" class="preview-box">
+  <img id="preview-img" src="" alt="" />
+</div>
+
+<script>
+  const preview = document.getElementById('cursor-preview');
+  const img = document.getElementById('preview-img') as HTMLImageElement;
+  const rows = document.querySelectorAll('.list-row'); // The items in your index
+
+  // 1. Logic: Move the box with the mouse
+  document.addEventListener('mousemove', (e) => {
+    if (!preview) return;
+    const x = e.clientX;
+    const y = e.clientY;
+    
+    // Offset slightly so it doesn't cover the text directly under the cursor
+    preview.style.transform = `translate(${x + 20}px, ${y + 20}px)`;
+  });
+
+  // 2. Logic: Show/Hide based on Hover
+  rows.forEach(row => {
+    row.addEventListener('mouseenter', () => {
+      const src = row.getAttribute('data-image');
+      if (src && img) {
+        img.src = src;
+        preview?.classList.add('active');
+      }
+    });
+
+    row.addEventListener('mouseleave', () => {
+      preview?.classList.remove('active');
+    });
+  });
+</script>
+
+<style>
+  .preview-box {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 300px;
+    height: auto;
+    pointer-events: none; /* Let clicks pass through */
+    z-index: 999;
+    opacity: 0;
+    transform: scale(0.95);
+    transition: opacity 0.2s, transform 0.1s;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    padding: 5px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+
+  .preview-box.active {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  img {
+    width: 100%;
+    height: auto;
+    display: block;
+    filter: grayscale(100%) contrast(1.2); /* Keeps it "Industrial" */
+  }
+</style>

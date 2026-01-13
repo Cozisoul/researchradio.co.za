@@ -1,0 +1,162 @@
+---
+/**
+ * MainLayout.astro
+ * ═══════════════════════════════════════════════════
+ * The Industrial Shell — persistent sidebar with Radio Player.
+ * Uses View Transitions for SPA-like navigation.
+ */
+import { ViewTransitions } from 'astro:transitions';
+import LiveClock from '../components/LiveClock.astro';
+import SignalMonitor from '../components/SignalMonitor.astro';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { 
+  title = 'Research Radio', 
+  description = 'A digital archive and transmitter.'
+} = Astro.props;
+
+const currentPath = Astro.url.pathname;
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content={description} />
+  <title>{title} — Research Radio</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- View Transitions for SPA-like navigation -->
+  <ViewTransitions />
+</head>
+<body>
+  <div class="shell">
+    <!-- Sidebar: Persists across navigations -->
+    <aside class="sidebar" transition:persist>
+      <header class="sidebar__header">
+        <div class="sidebar__logo">Thapelo Masebe</div>
+        <h1 class="sidebar__title">Research Radio</h1>
+      </header>
+      
+      <!-- Live Clock HUD -->
+      <div style="margin-bottom: var(--space-6);">
+        <LiveClock />
+      </div>
+      
+      <!-- Navigation -->
+      <nav class="nav">
+        <ul class="nav__list">
+          <li class="nav__item">
+            <a href="/" class:list={["nav__link", { active: currentPath === '/' }]}>
+              Index
+            </a>
+          </li>
+          <li class="nav__item">
+            <a href="/about" class:list={["nav__link", { active: currentPath === '/about' }]}>
+              About
+            </a>
+          </li>
+          <li class="nav__item">
+            <a href="/radio" class:list={["nav__link", { active: currentPath === '/radio' }]}>
+              Radio (Transmutation)
+            </a>
+          </li>
+        </ul>
+      </nav>
+      
+      <!-- Signal Monitor (Visualizer) -->
+      <SignalMonitor />
+      
+      <!-- Radio Player: Persists across navigations -->
+      <div class="radio" id="radio-player" transition:persist>
+        <div class="radio__header">
+          <span class="radio__status" id="radio-status-dot"></span>
+          <span>Now Playing</span>
+        </div>
+        <div class="radio__title" id="radio-title">AWAITING SIGNAL...</div>
+        <div class="radio__artist" id="radio-artist">SYSTEM_IDLE</div>
+        <div class="radio__controls">
+          <button class="radio__btn" id="radio-prev">◄◄</button>
+          <button class="radio__btn" id="radio-play">▶</button>
+          <button class="radio__btn" id="radio-next">►►</button>
+        </div>
+      </div>
+    </aside>
+
+    <script>
+      import { isPlaying, currentTrack, togglePlay } from '../stores/playerStore';
+      
+      const playBtn = document.getElementById('radio-play');
+      const titleEl = document.getElementById('radio-title');
+      const artistEl = document.getElementById('radio-artist');
+      const statusDot = document.getElementById('radio-status-dot');
+
+      if(playBtn) {
+        playBtn.addEventListener('click', () => {
+             togglePlay();
+        });
+      }
+
+      // React to state changes
+      isPlaying.subscribe(playing => {
+        if(playBtn) playBtn.textContent = playing ? 'II' : '▶';
+        if(statusDot) {
+             if(playing) {
+                statusDot.classList.remove('paused');
+             } else {
+                statusDot.classList.add('paused');
+             }
+        }
+      });
+
+      currentTrack.subscribe(track => {
+         if(titleEl) titleEl.textContent = track.title;
+         if(artistEl) artistEl.textContent = track.artist;
+      });
+    </script>
+    
+    <!-- Main Content: Animates on navigation -->
+    <main class="main" transition:animate="slide">
+      <slot />
+    </main>
+  </div>
+
+  <!-- THE INVISIBLE ENGINE -->
+  <audio id="global-audio" preload="auto"></audio>
+
+  <script>
+    import { setAudioInstance, currentTrack, isPlaying } from '../stores/playerStore';
+    
+    // 1. Setup on initial load
+    const audio = document.getElementById('global-audio') as HTMLAudioElement;
+    setAudioInstance(audio);
+  
+    // 2. Listen for track changes
+    currentTrack.subscribe(track => {
+      if(track.url && audio.src !== track.url) {
+        audio.src = track.url;
+        if(isPlaying.get()) audio.play();
+      }
+    });
+    
+    // 3. Handle View Transitions (Re-attach store)
+    document.addEventListener('astro:page-load', () => {
+      const audio = document.getElementById('global-audio') as HTMLAudioElement;
+      if(audio) setAudioInstance(audio);
+      
+      // Sync UI if needed (simple check)
+      if(!audio.paused && !isPlaying.get()) isPlaying.set(true);
+    });
+  </script>
+</body>
+</html>

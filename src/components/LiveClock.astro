@@ -1,0 +1,92 @@
+---
+// src/components/LiveClock.astro
+---
+
+<div class="hud-stack machine-type">
+  
+  <!-- ROW 1: SYSTEM IDENTITY -->
+  <div class="hud-row border-b">
+    <span>RR_INDEX_V1.0</span>
+    <span class="status-live">● ONLINE</span>
+  </div>
+
+  <!-- ROW 2: TIME DATA -->
+  <div class="hud-row border-b">
+    <span id="clock-date">----.--.--</span>
+    <span id="clock-time">--:--:--</span>
+  </div>
+
+  <!-- ROW 3: LOCATION DATA -->
+  <div class="hud-row">
+    <span>LOC: 26.2° S, 28.0° E</span>
+    <span>(JHB)</span>
+  </div>
+
+</div>
+
+<script>
+  function updateClock() {
+    const now = new Date();
+    
+    // 1. Time (SAST)
+    const timeString = now.toLocaleTimeString('en-ZA', {
+      timeZone: 'Africa/Johannesburg',
+      hour12: false,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+
+    // 2. Date (Systematic Format: YYYY.MM.DD)
+    // We use Sweden/Canada locale (sv-SE) because they use ISO format by default
+    const dateString = now.toLocaleDateString('sv-SE', {
+      timeZone: 'Africa/Johannesburg'
+    }).replace(/-/g, '.');
+
+    // 3. Update DOM
+    const timeEl = document.getElementById('clock-time');
+    const dateEl = document.getElementById('clock-date');
+    
+    if (timeEl) timeEl.innerText = timeString;
+    if (dateEl) dateEl.innerText = dateString;
+  }
+
+  setInterval(updateClock, 1000);
+  updateClock();
+</script>
+
+<style>
+  .hud-stack {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    /* Ensure the font is the "Machine" voice defined in global.css */
+    font-family: var(--font-machine); 
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    color: var(--color-ink);
+    border: 1px solid var(--color-border); /* Box it */
+  }
+
+  .hud-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0.75rem; /* Reduced padding to prevent text wrap */
+  }
+  
+  .border-b {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .status-live {
+    color: var(--color-live); /* Green */
+    font-weight: bold;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.4; }
+    100% { opacity: 1; }
+  }
+</style>

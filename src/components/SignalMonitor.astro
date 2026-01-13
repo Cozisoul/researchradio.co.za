@@ -1,0 +1,71 @@
+---
+// src/components/SignalMonitor.astro
+---
+<div id="signal-canvas" class="signal-wrapper"></div>
+
+<script>
+  import p5 from 'p5';
+
+  const sketch = (p: p5) => {
+    let t = 0;
+    
+    p.setup = () => {
+      const container = document.getElementById('signal-canvas');
+      if (!container) return;
+      // Matches the sidebar width variable
+      p.createCanvas(container.clientWidth, 80).parent(container);
+      p.frameRate(30);
+    };
+
+    p.draw = () => {
+      // Clear background to match site theme (Dark Industrial)
+      p.background(10, 10, 10); // #0a0a0a
+
+      // Draw Grid (Calibration)
+      p.stroke(42, 42, 42); 
+      p.strokeWeight(0.5);
+      p.line(0, p.height/2, p.width, p.height/2);
+
+      // Draw The Line
+      p.noFill();
+      p.stroke(90, 90, 90); 
+      p.strokeWeight(1);
+
+      p.beginShape();
+      for (let x = 0; x < p.width; x += 5) {
+        // Noise creates the "organic" static look
+        let y = p.height / 2 + p.map(p.noise(x * 0.05, t), 0, 1, -20, 20);
+        p.vertex(x, y);
+      }
+      p.endShape();
+
+      // The Scanner Bar (International Orange)
+      let scanX = (t * 100) % p.width;
+      p.stroke(255, 107, 53); // #ff6b35
+      p.strokeWeight(1.5);
+      p.line(scanX, 0, scanX, p.height);
+
+      t += 0.01;
+    };
+
+    p.windowResized = () => {
+       const container = document.getElementById('signal-canvas');
+       if(container) p.resizeCanvas(container.clientWidth, 80);
+    }
+  };
+
+  const container = document.getElementById('signal-canvas');
+  if (container) new p5(sketch);
+</script>
+
+<style>
+  .signal-wrapper {
+    width: 100%;
+    height: 80px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    margin-top: var(--space-4);
+    background: var(--color-bg);
+  }
+</style>
