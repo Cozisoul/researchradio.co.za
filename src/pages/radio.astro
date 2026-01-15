@@ -1,140 +1,494 @@
 ---
-import MainLayout from '../layouts/MainLayout.astro';
+import MainLayout from "../layouts/MainLayout.astro";
 ---
 
 <MainLayout title="Transmutation">
-  
   <div class="transmutation-console">
-    
     <!-- 1. THE FREQUENCY DISPLAY -->
     <div class="frequency-display border-b">
-      <h1 class="glitch-text">NO_SIGNAL</h1>
-      <span class="hz-counter machine-type">00.00 Hz</span>
+      <h1 class="glitch-text" id="signal-title">SESHEGO_LIVE</h1>
+      <span class="hz-counter machine-type" id="freq-display">00.00 Hz</span>
     </div>
 
-    <!-- 2. THE CHANNEL SELECTOR (Your "Playlists") -->
+    <!-- 2. THE CHANNEL SELECTOR -->
     <div class="channel-grid">
-      
-      <!-- CHANNEL A: FIELD RECORDINGS -->
-      <button class="channel-btn border-r border-b" data-url="/audio/seshego_ambience.mp3" data-title="Seshego_AM_01">
-        <span class="ch-label machine-type">CH_A [FIELD]</span>
-        <span class="ch-status">●</span>
+      <!-- CHANNEL A: LIVE SESHEGO ATMOSPHERE -->
+      <button class="channel-btn border-r border-b active" id="seshego-channel">
+        <span class="ch-label machine-type">CH_A [LIVE]</span>
+        <span class="ch-name">SESHEGO ATMOSPHERE</span>
+        <span class="ch-status live-indicator">◉</span>
       </button>
 
-      <!-- CHANNEL B: GENERATIVE -->
-      <button class="channel-btn border-r border-b" data-url="/audio/generative_stream.mp3" data-title="Algorithmic_Drift">
-        <span class="ch-label machine-type">CH_B [ALGO]</span>
+      <!-- CHANNEL B: FIELD RECORDINGS (Future) -->
+      <button
+        class="channel-btn border-r border-b disabled"
+        data-url="/audio/seshego_ambience.mp3"
+        data-title="Seshego_AM_01"
+      >
+        <span class="ch-label machine-type">CH_B [FIELD]</span>
+        <span class="ch-name">FIELD RECORDINGS</span>
         <span class="ch-status">○</span>
       </button>
 
-      <!-- CHANNEL C: ARCHIVE -->
-      <button class="channel-btn border-b" data-url="/audio/lecture_04.mp3" data-title="Biko_Archive_Tape">
+      <!-- CHANNEL C: ARCHIVE (Future) -->
+      <button
+        class="channel-btn border-b disabled"
+        data-url="/audio/lecture_04.mp3"
+        data-title="Archive_Tape"
+      >
         <span class="ch-label machine-type">CH_C [VOICE]</span>
+        <span class="ch-name">VOICE ARCHIVE</span>
         <span class="ch-status">○</span>
       </button>
-
     </div>
 
-    <!-- 3. THE VISUALIZER (Large) -->
+    <!-- 3. THE WEATHER DATA DISPLAY -->
+    <div class="data-panel border-b">
+      <div class="data-row">
+        <span class="data-label machine-type">LOCATION:</span>
+        <span class="data-value" id="location-display"
+          >SESHEGO, LIMPOPO [-23.85, 29.43]</span
+        >
+      </div>
+      <div class="data-row">
+        <span class="data-label machine-type">TEMPERATURE:</span>
+        <span class="data-value" id="temp-display">-- °C</span>
+      </div>
+      <div class="data-row">
+        <span class="data-label machine-type">WIND SPEED:</span>
+        <span class="data-value" id="wind-display">-- km/h</span>
+      </div>
+      <div class="data-row">
+        <span class="data-label machine-type">LAST UPDATE:</span>
+        <span class="data-value dimmed" id="update-display"
+          >AWAITING DATA...</span
+        >
+      </div>
+    </div>
+
+    <!-- 4. THE MAIN CONTROL -->
+    <div class="main-control">
+      <button class="init-btn" id="init-engine">
+        <span class="btn-icon">◉</span>
+        <span class="btn-text">INIT_SYSTEM</span>
+      </button>
+      <p class="init-note machine-type">
+        CLICK TO START LIVE ATMOSPHERIC TRANSMISSION
+      </p>
+    </div>
+
+    <!-- 5. THE VISUALIZER -->
     <div class="main-visualizer">
-        <div class="visualizer-content machine-type">
-            [AWAITING_VISUAL_INPUT]
-        </div>
+      <div class="visualizer-content">
+        <canvas id="atmosphere-canvas"></canvas>
+      </div>
     </div>
-
   </div>
-
 </MainLayout>
 
 <script>
-  import { currentTrack, togglePlay, isPlaying } from '../stores/playerStore';
+  import {
+    initAudio,
+    startAudio,
+    stopAudio,
+    isEngineInitialized,
+    currentWeatherData,
+  } from "../lib/GenerativeEngine";
+  import {
+    setGenerativeActive,
+    updateWeatherData,
+    isPlaying as isPlayingStore,
+    activeSource,
+  } from "../stores/playerStore";
 
-  // Wire up the buttons
-  const buttons = document.querySelectorAll('.channel-btn');
-  const display = document.querySelector('.glitch-text');
+  let isPlaying = false;
+  let isInitialized = false;
+  let canvas: HTMLCanvasElement | null = null;
+  let ctx: CanvasRenderingContext2D | null = null;
+  let animationId: number | null = null;
 
-  buttons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const url = btn.getAttribute('data-url');
-      const title = btn.getAttribute('data-title');
-      
-      // Update the Global Store (This triggers the audio player)
-      if (url && title) {
-          currentTrack.set({ title, artist: "TMM_TRANSMISSION", url });
-          
-          // If not playing, start playing
-          if (!isPlaying.get()) togglePlay();
-    
-          // Update Local UI
-          if(display) display.textContent = title;
+  // DOM Elements
+  const initBtn = document.getElementById("init-engine") as HTMLButtonElement;
+  const tempDisplay = document.getElementById("temp-display");
+  const windDisplay = document.getElementById("wind-display");
+  const updateDisplay = document.getElementById("update-display");
+  const freqDisplay = document.getElementById("freq-display");
+  const signalTitle = document.getElementById("signal-title");
+  const btnText = initBtn?.querySelector(".btn-text");
+
+  // Setup Canvas
+  canvas = document.getElementById("atmosphere-canvas") as HTMLCanvasElement;
+  if (canvas) {
+    ctx = canvas.getContext("2d");
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+  }
+
+  // Register generative controls with the store so sidebar can control playback
+  async function startGenerative() {
+    if (!isInitialized) {
+      await initAudio();
+      isInitialized = true;
+    }
+    startAudio();
+    isPlaying = true;
+    updateUIForPlaying();
+    if (animationId) cancelAnimationFrame(animationId);
+    drawVisualization();
+  }
+
+  function stopGenerative() {
+    stopAudio();
+    isPlaying = false;
+    updateUIForStopped();
+    if (animationId) {
+      cancelAnimationFrame(animationId);
+      animationId = null;
+    }
+  }
+
+  function updateUIForPlaying() {
+    if (btnText) btnText.textContent = "STOP_SIGNAL";
+    initBtn?.classList.remove("loading");
+    initBtn?.classList.add("active");
+    if (signalTitle) signalTitle.textContent = "RECEIVING...";
+  }
+
+  function updateUIForStopped() {
+    if (btnText) btnText.textContent = "RESUME_SIGNAL";
+    initBtn?.classList.remove("active");
+    if (signalTitle) signalTitle.textContent = "SIGNAL_PAUSED";
+  }
+
+  // Listen to store changes to sync UI when sidebar controls playback
+  const unsubscribeStore = isPlayingStore.subscribe((playing) => {
+    const source = activeSource.get();
+    if (source === "generative") {
+      isPlaying = playing;
+      if (playing) {
+        updateUIForPlaying();
+        if (!animationId) drawVisualization();
+      } else {
+        updateUIForStopped();
+        if (animationId) {
+          cancelAnimationFrame(animationId);
+          animationId = null;
+        }
       }
-    });
+    }
+  });
+
+  function resizeCanvas() {
+    if (!canvas) return;
+    const container = canvas.parentElement;
+    if (container) {
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+    }
+  }
+
+  // Listen for weather updates from the engine
+  const weatherHandler = ((e: CustomEvent) => {
+    const data = e.detail;
+    updateUI(data.temperature, data.windSpeed, data.lastUpdated);
+    updateWeatherData(data);
+  }) as EventListener;
+
+  window.addEventListener("seshego-weather-update", weatherHandler);
+
+  // Cleanup on navigation
+  document.addEventListener(
+    "astro:before-swap",
+    () => {
+      unsubscribeStore();
+      window.removeEventListener("seshego-weather-update", weatherHandler);
+      window.removeEventListener("resize", resizeCanvas);
+      if (animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+      }
+    },
+    { once: true }
+  );
+
+  function updateUI(temp: number, wind: number, lastUpdated: Date | null) {
+    if (tempDisplay) tempDisplay.textContent = `${temp.toFixed(1)} °C`;
+    if (windDisplay) windDisplay.textContent = `${wind.toFixed(1)} km/h`;
+    if (updateDisplay && lastUpdated) {
+      updateDisplay.textContent = lastUpdated.toLocaleTimeString();
+    }
+    // Map temperature to a "frequency" display (aesthetic only)
+    if (freqDisplay) {
+      const freq = mapRange(temp, 0, 35, 200, 800);
+      freqDisplay.textContent = `${freq.toFixed(2)} Hz`;
+    }
+  }
+
+  function mapRange(
+    value: number,
+    inMin: number,
+    inMax: number,
+    outMin: number,
+    outMax: number
+  ): number {
+    const clampedValue = Math.min(Math.max(value, inMin), inMax);
+    return (
+      ((clampedValue - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin
+    );
+  }
+
+  // Visualizer animation
+  function drawVisualization() {
+    if (!ctx || !canvas) return;
+
+    ctx.fillStyle = "rgba(10, 10, 10, 0.1)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw a wave influenced by current weather data
+    const temp = currentWeatherData.temperature || 20;
+    const wind = currentWeatherData.windSpeed || 5;
+
+    ctx.strokeStyle = `hsl(${mapRange(temp, 0, 35, 200, 30)}, 60%, 50%)`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+
+    const time = Date.now() * 0.001;
+    const frequency = mapRange(wind, 0, 30, 0.02, 0.08);
+    const amplitude = mapRange(temp, 0, 35, 10, 40);
+
+    for (let x = 0; x < canvas.width; x += 2) {
+      const y =
+        canvas.height / 2 +
+        Math.sin(x * frequency + time) * amplitude +
+        Math.sin(x * frequency * 0.5 + time * 1.3) * (amplitude * 0.5);
+
+      if (x === 0) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
+    }
+    ctx.stroke();
+
+    animationId = requestAnimationFrame(drawVisualization);
+  }
+
+  // Main button click handler
+  initBtn?.addEventListener("click", async () => {
+    if (!isPlaying) {
+      // Start
+      if (btnText) btnText.textContent = "CONNECTING...";
+      initBtn.classList.add("loading");
+
+      await startGenerative();
+      setGenerativeActive(true);
+    } else {
+      // Stop
+      stopGenerative();
+      setGenerativeActive(false);
+    }
   });
 </script>
 
 <style>
   .transmutation-console {
-    height: calc(100vh - var(--space-8)*2); /* Full height minus padding */
+    height: calc(100vh - var(--space-8) * 2);
     display: grid;
-    grid-template-rows: 200px auto 1fr; /* Display, Controls, Visuals */
+    grid-template-rows: 160px auto auto 1fr 200px;
     border: 1px solid var(--color-border);
   }
 
+  /* --- FREQUENCY DISPLAY --- */
   .frequency-display {
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    background: #000; /* High Contrast */
-    color: #FFF;
-    border-bottom: 1px solid var(--color-border);
+    background: #000;
+    color: #fff;
+    padding: 2rem;
   }
 
   .glitch-text {
     font-family: var(--font-machine);
-    font-size: 4rem;
+    font-size: 3rem;
     letter-spacing: -2px;
     text-align: center;
+    margin-bottom: 0.5rem;
+    color: var(--color-signal);
   }
 
+  .hz-counter {
+    color: var(--color-text-muted);
+  }
+
+  /* --- CHANNEL GRID --- */
   .channel-grid {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
-    border-bottom: 1px solid var(--color-border);
   }
 
   .channel-btn {
     background: transparent;
     border: none;
-    height: 150px;
+    height: 120px;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     padding: 1rem;
-    transition: background 0.2s;
+    transition: all 0.3s ease;
     color: var(--color-text-muted);
-    border-right: 1px solid var(--color-border);
-  }
-  
-  .channel-btn:last-child {
-      border-right: none;
+    text-align: left;
   }
 
-  .channel-btn:hover {
+  .channel-btn:last-child {
+    border-right: none;
+  }
+
+  .channel-btn.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .channel-btn:not(.disabled):hover {
     background: var(--color-signal);
     color: white;
   }
-  
-  .main-visualizer {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--color-bg-elevated);
+
+  .channel-btn.active {
+    background: rgba(255, 107, 53, 0.15);
+    border-left: 3px solid var(--color-signal);
   }
-  
+
+  .ch-name {
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .live-indicator {
+    color: var(--color-signal);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.4;
+    }
+  }
+
+  /* --- DATA PANEL --- */
+  .data-panel {
+    padding: 1.5rem 2rem;
+    background: var(--color-bg-elevated);
+  }
+
+  .data-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.5rem 0;
+    border-bottom: 1px dashed var(--color-border);
+  }
+
+  .data-row:last-child {
+    border-bottom: none;
+  }
+
+  .data-label {
+    color: var(--color-text-muted);
+  }
+
+  .data-value {
+    color: var(--color-text);
+    font-family: var(--font-mono);
+  }
+
+  .data-value.dimmed {
+    color: var(--color-text-dim);
+  }
+
+  /* --- MAIN CONTROL --- */
+  .main-control {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+
+  .init-btn {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.5rem 3rem;
+    background: transparent;
+    border: 2px solid var(--color-signal);
+    color: var(--color-signal);
+    font-family: var(--font-machine);
+    font-size: 1.2rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+
+  .init-btn:hover {
+    background: var(--color-signal);
+    color: white;
+  }
+
+  .init-btn.active {
+    background: var(--color-signal);
+    color: white;
+  }
+
+  .init-btn.loading {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  .btn-icon {
+    font-size: 1.5rem;
+  }
+
+  .init-note {
+    margin-top: 1rem;
+    color: var(--color-text-dim);
+    font-size: 0.75rem;
+  }
+
+  /* --- VISUALIZER --- */
+  .main-visualizer {
+    background: #0a0a0a;
+    overflow: hidden;
+  }
+
   .visualizer-content {
-      color: var(--color-text-dim);
-      animation: pulse 4s infinite;
+    width: 100%;
+    height: 100%;
+  }
+
+  #atmosphere-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* --- MOBILE --- */
+  @media (max-width: 768px) {
+    .channel-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .channel-btn {
+      height: 80px;
+      border-right: none !important;
+    }
+
+    .glitch-text {
+      font-size: 2rem;
+    }
   }
 </style>
